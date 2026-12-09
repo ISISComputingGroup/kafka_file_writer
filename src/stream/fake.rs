@@ -153,6 +153,8 @@ impl FakeStream {
             detector_spectrum_map: None,
             metadata: None,
             control_topic: None,
+            gps_start_time: Some(Self::TEST_START_TIME * 1_000_000),
+            gps_stop_time: None,
         };
 
         let buf = RunStart::create(&mut fbb, &args);
@@ -164,6 +166,7 @@ impl FakeStream {
         let mut fbb = FlatBufferBuilder::new();
         let args = RunStopArgs {
             stop_time: Self::TEST_STOP_TIME,
+            gps_stop_time: Some(Self::TEST_STOP_TIME * 1_000_000),
             run_name: Some(fbb.create_string(Self::TEST_RUN_NAME)),
             job_id: Some(fbb.create_string(Self::TEST_JOB_ID)),
             service_id: Some(fbb.create_string(Self::TEST_SERVICE_ID)),
