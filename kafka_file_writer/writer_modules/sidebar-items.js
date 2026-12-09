@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["default_registry"],"mod":["instrument_name","ixseblock","nxevent_data"]};
