@@ -1,5 +1,6 @@
 use crate::error::FileWriterError;
 use crate::hdf::attr::add_attribute;
+use crate::hdf::string_util::substitute_non_ascii_characters;
 use crate::hdf::traits::Hdf5ErrorContext;
 use crate::run_writer::nexus_structure::{StaticDataType, StaticDataset};
 use hdf5::types::VarLenAscii;
@@ -12,8 +13,10 @@ fn create_and_write_string_dataset(
     static_dataset: StaticDataset,
 ) -> Result<(), FileWriterError> {
     let data: Vec<String> = serde_json::from_value(static_dataset.data.data)?;
+
     let data = data
         .into_iter()
+        .map(|s| substitute_non_ascii_characters(&s))
         .map(|s| VarLenAscii::from_ascii(&s))
         .collect::<Result<Vec<_>, _>>()
         .err_parent_dataset(group, &static_dataset.name)?;

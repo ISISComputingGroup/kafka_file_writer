@@ -42,7 +42,6 @@ flatbuffers = "25.12.19"
 clap = "4.6.7"
 clap-verbosity-flag = "3.0.4"
 
-
 [target.'cfg(windows)'.dependencies]
 rdkafka = { version="0.39.0", features = ["cmake_build"] }
 
