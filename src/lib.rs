@@ -59,11 +59,11 @@
 //! A standalone `structure_verify` executable is available, which attempts to instantiate an
 //! in-memory file with the specified structure, to verify it instantiates correctly. Run it with:
 //! ```shell
-//! structure_verify --file structures/isis.json
+//! structure_verify structures/isis.json
 //! ```
 //! Or for a development build:
 //! ```shell
-//! cargo run --bin structure_verify -- --file structures/isis.json
+//! cargo run --bin structure_verify -- structures/isis.json
 //! ```
 //!
 //! ## Threading model
