@@ -64,6 +64,11 @@ pub struct NXeventdataConfig {
     /// The Kafka topic on which to listen for event data,
     /// for example `inst_events`.
     pub topic: String,
+
+    /// The GZIP compression level to use for event datasets (1-9).
+    /// If not specified or null, defaults to no compression.
+    #[serde(default)]
+    pub compression_level: Option<u8>,
 }
 
 type EventFrameNumberType = i32;
@@ -239,15 +244,37 @@ impl WriterModuleSpec for NXeventdata {
             SubscriptionKey::All,
         )];
 
-        let event_frame_number =
-            AppendableDataset1D::create_dataset(&group, "event_frame_number", 4 * 1024)?;
-        let event_index = AppendableDataset1D::create_dataset(&group, "event_index", 4 * 1024)?;
-        let event_time_zero =
-            AppendableDataset1D::create_dataset(&group, "event_time_zero", 4 * 1024)?;
-        let event_id = AppendableDataset1D::create_dataset(&group, "event_id", 4 * 1024 * 1024)?;
-        let event_time_offset =
-            AppendableDataset1D::create_dataset(&group, "event_time_offset", 4 * 1024 * 1024)?;
-        let total_counts = AppendableDataset1D::create_dataset(&group, "total_counts", 1)?;
+        let event_frame_number = AppendableDataset1D::create_dataset(
+            &group,
+            "event_frame_number",
+            4 * 1024,
+            config.compression_level,
+        )?;
+        let event_index = AppendableDataset1D::create_dataset(
+            &group,
+            "event_index",
+            4 * 1024,
+            config.compression_level,
+        )?;
+        let event_time_zero = AppendableDataset1D::create_dataset(
+            &group,
+            "event_time_zero",
+            4 * 1024,
+            config.compression_level,
+        )?;
+        let event_id = AppendableDataset1D::create_dataset(
+            &group,
+            "event_id",
+            4 * 1024,
+            config.compression_level,
+        )?;
+        let event_time_offset = AppendableDataset1D::create_dataset(
+            &group,
+            "event_time_offset",
+            4 * 1024,
+            config.compression_level,
+        )?;
+        let total_counts = AppendableDataset1D::create_dataset(&group, "total_counts", 1, None)?;
 
         add_simple_string_attribute(event_time_offset.raw_dataset(), "units", "microsecond")?;
         add_simple_string_attribute(event_time_zero.raw_dataset(), "units", "second")?;
@@ -317,6 +344,7 @@ mod tests {
             },
             NXeventdataConfig {
                 topic: TOPIC.to_string(),
+                compression_level: None,
             },
         )
         .unwrap();
