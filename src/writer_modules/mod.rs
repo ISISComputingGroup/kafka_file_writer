@@ -4,9 +4,9 @@ use crate::writer_modules::run_time_metadata::RunTimeMetadata;
 use ixseblock::IXseblock;
 use nxevent_data::NXeventdata;
 
-mod ixseblock;
-mod nxevent_data;
-mod run_time_metadata;
+pub mod ixseblock;
+pub mod nxevent_data;
+pub mod run_time_metadata;
 
 /// The set of writer-modules available in this file writer.
 ///

@@ -9,6 +9,10 @@
 //! - `event_time_offset`
 //! - `event_time_zero`
 //! - `total_counts`
+//!
+//! ## Configuration
+//!
+//! This writer module is configured with a [`NXeventdataConfig`] instance.
 use crate::hdf::attr::add_simple_string_attribute;
 use crate::hdf::dataset::AppendableDataset1D;
 use crate::run_writer::run_start_parameters::RunStartParameters;
@@ -57,7 +61,9 @@ impl PartialFrame {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NXeventdataConfig {
-    topic: String,
+    /// The Kafka topic on which to listen for event data,
+    /// for example `inst_events`.
+    pub topic: String,
 }
 
 type EventFrameNumberType = i32;

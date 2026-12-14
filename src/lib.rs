@@ -66,6 +66,74 @@
 //! cargo run --bin structure_verify -- --file structures/isis.json
 //! ```
 //!
+//! ### Groups
+//!
+//! A group is defined in the nexus structure using the `group` type:
+//!
+//! ```json
+//! {
+//!   "type": "group",
+//!   "name": "raw_data_1"
+//! }
+//! ```
+//!
+//! Groups may also define attributes, using the same mechanism as static datasets.
+//!
+//! ### Static datasets
+//!
+//! Static datasets are defined using the `dataset` type:
+//!
+//! ```json
+//! {
+//!   "type": "dataset",
+//!   "name": "definition_local",
+//!   "dtype": "ascii",
+//!   "dims": [1],
+//!   "data": ["ISISTOFRAW"],
+//!   "attributes": {
+//!     "url": {
+//!       "dtype": "ascii",
+//!       "data": ["http://svn.isis.rl.ac.uk/instruments/ISISTOFRAW?version=1.0"]
+//!     },
+//!     "version": {
+//!       "dtype": "ascii",
+//!       "data": ["1.0"]
+//!     }
+//!   }
+//! }
+//! ```
+//!
+//! The allowed `dtype` keys are:
+//! - `u8`, `u16`, `u32`, `u64` - unsigned integers with the specified bit-width
+//! - `i8`, `i16`, `i32`, `i64` - signed integers with the specified bit-width
+//! - `f32`, `f64` - floating-point numbers with the specified bit-width
+//! - `ascii` - Variable-length ASCII-encoded string data.
+//!
+//! `dims`, a list of array dimensions, specifies the dimensionality of N-dimensional array data.
+//! If omitted, it defaults to `[]` (meaning scalar data). Note that HDF5 does distinguish
+//! single-element arrays from scalars, so `[1]` and `[]` will result in different NeXus files.
+//!
+//! `data` must always be a flat JSON array, containing the static data to be written. It is
+//! reshaped into the appropriate N-dimensional shape when written.
+//!
+//! ### Writer modules
+//!
+//! A writer module is specified using `"type": "module"`, and `"module"` set to the name of the
+//! writer module in question. For example:
+//!
+//! ```json
+//! {
+//!   "type": "module",
+//!   "module": "NXevent_data",
+//!   "config": {
+//!     "topic": "ALF_events"
+//!   }
+//! }
+//! ```
+//!
+//! The `config` is writer-module specific; for a detailed description of each available
+//! writer-module, see [`writer_modules`].
+//!
 //! ## Threading model
 //!
 //! This filewriter is single-threaded, but is scalable via different filewriter processes writing

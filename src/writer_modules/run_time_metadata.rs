@@ -5,6 +5,10 @@
 //! - `end_time`
 //! - `collection_time`
 //! - `duration`
+//!
+//! ## Configuration
+//!
+//! This module currently accepts no configuration properties.
 
 use crate::hdf::attr::add_simple_string_attribute;
 use crate::hdf::traits::Hdf5ErrorContext;
