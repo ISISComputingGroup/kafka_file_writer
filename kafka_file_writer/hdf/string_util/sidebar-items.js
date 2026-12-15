@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["substitute_non_ascii_characters"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["create_and_write_static_dataset"]};
