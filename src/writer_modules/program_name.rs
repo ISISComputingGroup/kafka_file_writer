@@ -67,9 +67,8 @@ impl WriterModuleSpec for ProgramName {
             .err_parent_dataset(&group, DATASET_NAME)?;
 
         dataset
-            .write_slice(
-                &[VarLenAscii::from_ascii(PROGRAM_NAME).err_dataset(&dataset)?],
-                ..,
+            .write(
+                &[VarLenAscii::from_ascii(PROGRAM_NAME).err_dataset(&dataset)?]
             )
             .err_dataset(&dataset)?;
 
