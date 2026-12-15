@@ -1,5 +1,7 @@
 use std::process::Command;
 
+// Set some build-time macros which are subsequently used to self-describe
+// the filewriter (for example in the `program_name` writer module).
 fn main() {
     println!(
         "cargo:rustc-env=BUILD_HOST={}",
