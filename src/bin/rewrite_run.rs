@@ -9,7 +9,7 @@
 //! - Testing writing real data from a beamline without needing that beamline to start and stop data acquisition.
 //!
 //! A full example command is:
-//! ```
+//! ```shell
 //! rewrite_run --config config.toml --start-time-ms 1794307704000 --stop-time-ms 1794307724000 -f hrpd.nxs -i hrpd -s structures\isis.json
 //! ```
 

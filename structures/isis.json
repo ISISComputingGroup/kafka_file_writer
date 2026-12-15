@@ -532,7 +532,7 @@
               "name": "name",
               "dtype": "ascii",
               "dims": [1],
-              "data": ["Tom,Jack"]
+              "data": ["Tom,Zoë,Jack"]
             }
           ]
         }

@@ -1,6 +1,7 @@
 //! Utilities for interacting with HDF5 attributes.
 use crate::error::FileWriterError;
 use crate::hdf::error::Hdf5Error;
+use crate::hdf::string_util::substitute_non_ascii_characters;
 use crate::hdf::traits::Hdf5ErrorContext;
 use crate::run_writer::nexus_structure::{StaticData, StaticDataType};
 use chrono::Utc;
@@ -44,10 +45,12 @@ pub fn add_simple_string_attribute(
         "Writing attribute {}={:?} to dataset_location={:?}",
         name, value, location
     );
-    let value = VarLenAscii::from_ascii(value).map_err(|e| Hdf5Error::StringEncodingError {
-        cause: Box::new(e),
-        filename: location.filename(),
-        location: format!("{} attribute={}", location.name(), name),
+    let value = VarLenAscii::from_ascii(&substitute_non_ascii_characters(value)).map_err(|e| {
+        Hdf5Error::StringEncodingError {
+            cause: Box::new(e),
+            filename: location.filename(),
+            location: format!("{} attribute={}", location.name(), name),
+        }
     })?;
 
     let attr = location
@@ -68,6 +71,7 @@ fn add_string_attribute(
     let data: Vec<String> = serde_json::from_value(value.data)?;
     let data = data
         .into_iter()
+        .map(|s| substitute_non_ascii_characters(&s))
         .map(|s| VarLenAscii::from_ascii(s.as_str()))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| {

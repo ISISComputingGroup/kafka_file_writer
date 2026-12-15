@@ -58,6 +58,7 @@ pub fn make_6s4t(stop_time: u64, job_id: &str) -> Vec<u8> {
         service_id: None,
         run_name: None,
         abort: false,
+        gps_stop_time: Some(stop_time * 1_000_000),
     };
 
     let buf = RunStop::create(&mut fbb, &args);
