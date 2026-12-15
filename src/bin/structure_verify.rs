@@ -4,6 +4,11 @@
 //!
 //! On failure, a non-zero exit code will be returned along with a diagnostic
 //! report about which item failed to parse correctly.
+//!
+//! An example command is:
+//! ```shell
+//! structure_verify nexus_structure.json
+//! ```
 use clap::Parser;
 use kafka_file_writer::hdf::file_creator::FileCreator;
 use kafka_file_writer::hdf::scope::with_nexus_file;
@@ -17,7 +22,6 @@ use miette::{IntoDiagnostic, Result};
 #[command(version, about, long_about = None)]
 struct Args {
     /// Path to JSON nexus structure file to verify
-    #[arg(short, long)]
     file: String,
 
     #[command(flatten)]
