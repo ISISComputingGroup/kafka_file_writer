@@ -5,6 +5,7 @@ use crate::writer_module::{
 };
 use ahash::{HashMap, HashMapExt};
 use log::warn;
+use schemars::{Schema, SchemaGenerator};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -39,6 +40,7 @@ where
 /// Holder struct for writer module creation functions.
 pub struct WriterModuleFactories {
     modules: HashMap<&'static str, WriterModuleCreateFn>,
+    config_schemas: HashMap<&'static str, fn(&mut SchemaGenerator) -> Schema>,
     has_duplicated_module_names: bool,
 }
 
@@ -47,6 +49,7 @@ impl WriterModuleFactories {
     pub fn empty() -> WriterModuleFactories {
         WriterModuleFactories {
             modules: HashMap::new(),
+            config_schemas: HashMap::new(),
             has_duplicated_module_names: false,
         }
     }
@@ -56,6 +59,8 @@ impl WriterModuleFactories {
     where
         M: WriterModuleSpec + 'static,
     {
+        self.config_schemas
+            .insert(M::NAME, |generator| generator.subschema_for::<M::Config>());
         if self
             .modules
             .insert(M::NAME, create_writer_module::<M>)
@@ -71,6 +76,17 @@ impl WriterModuleFactories {
 
     pub fn get(&self, name: &str) -> Option<WriterModuleCreateFn> {
         self.modules.get(name).copied()
+    }
+
+    /// JSON schemas for each registered module's config, sorted by module name.
+    pub fn config_schemas(&self, generator: &mut SchemaGenerator) -> Vec<(&'static str, Schema)> {
+        let mut schemas: Vec<_> = self
+            .config_schemas
+            .iter()
+            .map(|(name, schema_fn)| (*name, schema_fn(generator)))
+            .collect();
+        schemas.sort_by_key(|(name, _)| *name);
+        schemas
     }
 
     pub fn has_duplicated_module_names(&self) -> bool {
@@ -107,7 +123,7 @@ mod tests {
     use serde::Deserialize;
     use serde_json::json;
 
-    #[derive(Deserialize, Debug)]
+    #[derive(Deserialize, schemars::JsonSchema, Debug)]
     struct TestConfig {
         foo: i32,
         bar: Vec<i32>,

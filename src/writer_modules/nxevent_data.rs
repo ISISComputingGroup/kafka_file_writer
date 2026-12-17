@@ -58,7 +58,7 @@ impl PartialFrame {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NXeventdataConfig {
     /// The Kafka topic on which to listen for event data,

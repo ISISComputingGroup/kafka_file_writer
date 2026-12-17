@@ -24,7 +24,7 @@ const PROGRAM_NAME: &str = "kafka_file_writer";
 #[derive(Debug)]
 pub struct ProgramName {}
 
-#[derive(Debug, Deserialize, Default)]
+#[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ProgramNameConfig {}
 
