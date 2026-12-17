@@ -4,6 +4,7 @@ use crate::run_writer::run_start_parameters::RunStartParameters;
 use crate::writer_module::WriterModuleCreationError;
 use ahash::HashMap;
 use miette::{Diagnostic, SourceOffset};
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::iter::Iterator;
@@ -40,7 +41,7 @@ pub enum NexusStructureError {
     UnknownWriterModule { name: String, location: String },
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[derive(Deserialize, JsonSchema, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct NexusFileStructure {
     #[serde(default)]
@@ -49,7 +50,7 @@ pub struct NexusFileStructure {
     pub attributes: HashMap<String, StaticData>,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[derive(Deserialize, JsonSchema, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct NexusGroup {
     pub name: String,
@@ -65,7 +66,7 @@ fn empty_dict() -> Value {
     json!({})
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[derive(Deserialize, JsonSchema, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct NexusWriterModule {
     pub module: String,
@@ -74,7 +75,7 @@ pub struct NexusWriterModule {
     pub config: Value,
 }
 
-#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Deserialize, JsonSchema, PartialEq, Eq)]
 pub enum StaticDataType {
     #[serde(rename = "u8")]
     U8,
@@ -100,7 +101,7 @@ pub enum StaticDataType {
     Ascii,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[derive(Deserialize, JsonSchema, Debug, PartialEq, Eq)]
 pub struct StaticData {
     pub dtype: StaticDataType,
     #[serde(default)]
@@ -108,7 +109,7 @@ pub struct StaticData {
     pub data: Value,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[derive(Deserialize, JsonSchema, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct StaticDataset {
     pub name: String,
@@ -120,14 +121,14 @@ pub struct StaticDataset {
     pub attributes: HashMap<String, StaticData>,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[derive(Deserialize, JsonSchema, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct HardLink {
     pub name: String,
     pub target: String,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[derive(Deserialize, JsonSchema, Debug, PartialEq, Eq)]
 #[serde(tag = "type")]
 pub enum NexusStructureItem {
     #[serde(rename = "group")]
