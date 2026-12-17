@@ -5,8 +5,9 @@ use crate::writer_module::{
 };
 use ahash::{HashMap, HashMapExt};
 use log::warn;
+use schemars::{Schema, SchemaGenerator};
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// The `WriterModuleRegistry` is, fundamentally, a Map of writer names to creation functions.
 /// This is the expected signature of one such creation function.
@@ -16,6 +17,8 @@ type WriterModuleCreateFn =
         &RunStartParameters,
         Value,
     ) -> Result<WriterModuleCreateResult<Box<dyn WriterModule>>, WriterModuleCreationError>;
+
+type ConfigSchemaFn = fn(&mut SchemaGenerator) -> Schema;
 
 /// Create a type-erased writer module of type `M` from a runtime configuration, `writer_config`.
 ///
@@ -39,6 +42,7 @@ where
 /// Holder struct for writer module creation functions.
 pub struct WriterModuleFactories {
     modules: HashMap<&'static str, WriterModuleCreateFn>,
+    config_schemas: HashMap<&'static str, (ConfigSchemaFn, bool)>,
     has_duplicated_module_names: bool,
 }
 
@@ -47,6 +51,7 @@ impl WriterModuleFactories {
     pub fn empty() -> WriterModuleFactories {
         WriterModuleFactories {
             modules: HashMap::new(),
+            config_schemas: HashMap::new(),
             has_duplicated_module_names: false,
         }
     }
@@ -56,6 +61,13 @@ impl WriterModuleFactories {
     where
         M: WriterModuleSpec + 'static,
     {
+        self.config_schemas.insert(
+            M::NAME,
+            (
+                |generator| generator.subschema_for::<M::Config>(),
+                serde_json::from_value::<M::Config>(json!({})).is_err(),
+            ),
+        );
         if self
             .modules
             .insert(M::NAME, create_writer_module::<M>)
@@ -71,6 +83,20 @@ impl WriterModuleFactories {
 
     pub fn get(&self, name: &str) -> Option<WriterModuleCreateFn> {
         self.modules.get(name).copied()
+    }
+
+    /// JSON schemas for each registered module's config, sorted by module name.
+    pub fn config_schemas(
+        &self,
+        generator: &mut SchemaGenerator,
+    ) -> Vec<(&'static str, Schema, bool)> {
+        let mut schemas: Vec<_> = self
+            .config_schemas
+            .iter()
+            .map(|(name, (schema_fn, req))| (*name, schema_fn(generator), *req))
+            .collect();
+        schemas.sort_by_key(|(name, _, _)| *name);
+        schemas
     }
 
     pub fn has_duplicated_module_names(&self) -> bool {
@@ -107,7 +133,7 @@ mod tests {
     use serde::Deserialize;
     use serde_json::json;
 
-    #[derive(Deserialize, Debug)]
+    #[derive(Deserialize, schemars::JsonSchema, Debug)]
     struct TestConfig {
         foo: i32,
         bar: Vec<i32>,
