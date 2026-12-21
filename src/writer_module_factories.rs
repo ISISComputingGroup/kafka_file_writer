@@ -262,7 +262,7 @@ mod tests {
         let mut factories = WriterModuleFactories::empty();
         factories.register_module::<TestModule>();
 
-        let validator = jsonschema::validator_for(&factories.json_schema().as_value()).unwrap();
+        let validator = jsonschema::validator_for(factories.json_schema().as_value()).unwrap();
 
         assert!(validator.is_valid(&json!({
             "children": [{
