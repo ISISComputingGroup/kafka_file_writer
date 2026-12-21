@@ -1,7 +1,7 @@
 //! Tests for verifying that:
 //! - every `nexus_structure` in `structures/` gives expected output when parsed
 //! - the (generated) committed JSON schema is up to date
-use kafka_file_writer::writer_modules::json_schema;
+use kafka_file_writer::writer_modules::default_registry;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -45,7 +45,7 @@ fn all_structures_verify_as_expected() {
 
 #[test]
 fn schema_agrees_with_parser() {
-    let schema = serde_json::to_value(json_schema()).expect("serializable");
+    let schema = serde_json::to_value(default_registry().json_schema()).expect("serializable");
     let validator = jsonschema::validator_for(&schema).expect("schema should be valid");
     let mut problems = vec![];
     for path in &structures() {
@@ -70,7 +70,7 @@ fn committed_schema_is_up_to_date() {
     let committed: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&path).expect("schema file should exist"))
             .expect("schema file should be valid JSON");
-    let generated = serde_json::to_value(json_schema()).expect("serializable");
+    let generated = serde_json::to_value(default_registry().json_schema()).expect("serializable");
     assert_eq!(
         committed, generated,
         "{path:?} is out of date, regenerate with:\n  cargo run --bin generate_nexus_structure_schema"

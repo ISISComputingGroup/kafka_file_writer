@@ -1,10 +1,12 @@
 //! Registry of writer modules usable by the filewriter at runtime.
+use crate::run_writer::nexus_structure::NexusFileStructure;
 use crate::run_writer::run_start_parameters::RunStartParameters;
 use crate::writer_module::{
     WriterModule, WriterModuleCreateResult, WriterModuleCreationError, WriterModuleSpec,
 };
 use ahash::{HashMap, HashMapExt};
 use log::warn;
+use schemars::generate::SchemaSettings;
 use schemars::{Schema, SchemaGenerator};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -85,18 +87,46 @@ impl WriterModuleFactories {
         self.modules.get(name).copied()
     }
 
-    /// JSON schemas for each registered module's config, sorted by module name.
-    pub fn config_schemas(
-        &self,
-        generator: &mut SchemaGenerator,
-    ) -> Vec<(&'static str, Schema, bool)> {
-        let mut schemas: Vec<_> = self
-            .config_schemas
-            .iter()
-            .map(|(name, (schema_fn, req))| (*name, schema_fn(generator), *req))
+    /// Generate a JSON schema for `nexus_structure` including the config of each
+    /// registered writer module.
+    pub fn json_schema(&self) -> Schema {
+        let mut generator = SchemaSettings::draft2020_12().into_generator();
+        let mut entries: Vec<_> = self.config_schemas.iter().collect();
+        entries.sort_by_key(|(name, _)| *name);
+        let modules: Vec<Value> = entries
+            .into_iter()
+            .map(|(name, (schema_fn, config_required))| {
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "type": { "const": "module" },
+                        "module": { "const": name },
+                        "config": schema_fn(&mut generator),
+                    },
+                    "required": if *config_required {
+                        json!(["type", "module", "config"])
+                    } else {
+                        json!(["type", "module"])
+                    },
+                    "additionalProperties": false,
+                })
+            })
             .collect();
-        schemas.sort_by_key(|(name, _, _)| *name);
-        schemas
+
+        // The derived `module` variant accepts any `config`, because config is only
+        // parsed once the module name is known - swap it for one variant per module.
+        let mut schema = generator.into_root_schema_for::<NexusFileStructure>();
+        let module_variant = schema
+            .pointer_mut("/$defs/NexusStructureItem/oneOf")
+            .and_then(Value::as_array_mut)
+            .and_then(|variants| {
+                variants.iter_mut().find(|variant| {
+                    variant.pointer("/properties/type/const") == Some(&json!("module"))
+                })
+            })
+            .expect("derived schema should contain a `module` variant");
+        *module_variant = json!({ "oneOf": modules });
+        schema
     }
 
     pub fn has_duplicated_module_names(&self) -> bool {
@@ -225,5 +255,27 @@ mod tests {
             Ok(())
         })
         .unwrap();
+    }
+
+    #[test]
+    fn test_json_schema() {
+        let mut factories = WriterModuleFactories::empty();
+        factories.register_module::<TestModule>();
+
+        let validator = jsonschema::validator_for(&factories.json_schema().as_value()).unwrap();
+
+        assert!(validator.is_valid(&json!({
+            "children": [{
+                "type": "module",
+                "module": "TEST_WRITER",
+                "config": { "foo": 1, "bar": [2, 3] }
+            }]
+        })));
+        assert!(!validator.is_valid(&json!({
+            "children": [{
+                "type": "module",
+                "module": "TEST_WRITER"
+            }]
+        })));
     }
 }
