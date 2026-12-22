@@ -142,3 +142,9 @@ pub trait WriterModuleSpec: WriterModule + Sized {
         config: Self::Config,
     ) -> Result<WriterModuleCreateResult<Self>, WriterModuleCreationError>;
 }
+
+#[derive(Error, Debug, Diagnostic)]
+pub enum JsonSchemaError {
+    #[error("derived schema should contain a `module` variant")]
+    MissingModuleVariant,
+}

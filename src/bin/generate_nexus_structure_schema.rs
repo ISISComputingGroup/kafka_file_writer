@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 fn main() -> Result<()> {
     let schema =
-        serde_json::to_string_pretty(&default_registry().json_schema()).into_diagnostic()?;
+        serde_json::to_string_pretty(&default_registry().json_schema()?).into_diagnostic()?;
     std::fs::write(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("schemas")

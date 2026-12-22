@@ -2,10 +2,12 @@
 use crate::run_writer::nexus_structure::NexusFileStructure;
 use crate::run_writer::run_start_parameters::RunStartParameters;
 use crate::writer_module::{
-    WriterModule, WriterModuleCreateResult, WriterModuleCreationError, WriterModuleSpec,
+    JsonSchemaError, WriterModule, WriterModuleCreateResult, WriterModuleCreationError,
+    WriterModuleSpec,
 };
 use ahash::{HashMap, HashMapExt};
 use log::warn;
+use miette::Result;
 use schemars::generate::SchemaSettings;
 use schemars::{Schema, SchemaGenerator};
 use serde::de::DeserializeOwned;
@@ -89,7 +91,7 @@ impl WriterModuleFactories {
 
     /// Generate a JSON schema for `nexus_structure` including the config of each
     /// registered writer module.
-    pub fn json_schema(&self) -> Schema {
+    pub fn json_schema(&self) -> Result<Schema> {
         let mut generator = SchemaSettings::draft2020_12().into_generator();
         let mut entries: Vec<_> = self.config_schemas.iter().collect();
         entries.sort_by_key(|(name, _)| *name);
@@ -124,9 +126,9 @@ impl WriterModuleFactories {
                     variant.pointer("/properties/type/const") == Some(&json!("module"))
                 })
             })
-            .expect("derived schema should contain a `module` variant");
+            .ok_or(JsonSchemaError::MissingModuleVariant)?;
         *module_variant = json!({ "oneOf": modules });
-        schema
+        Ok(schema)
     }
 
     pub fn has_duplicated_module_names(&self) -> bool {
@@ -262,7 +264,8 @@ mod tests {
         let mut factories = WriterModuleFactories::empty();
         factories.register_module::<TestModule>();
 
-        let validator = jsonschema::validator_for(factories.json_schema().as_value()).unwrap();
+        let validator =
+            jsonschema::validator_for(factories.json_schema().unwrap().as_value()).unwrap();
 
         assert!(validator.is_valid(&json!({
             "children": [{
