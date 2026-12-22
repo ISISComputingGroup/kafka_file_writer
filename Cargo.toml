@@ -44,6 +44,9 @@ flatbuffers = "25.12.19"
 clap = "4.6.7"
 clap-verbosity-flag = "3.0.4"
 
+# JSON schema generation for nexus_structure
+schemars = { version = "1.2", features = ["derive"] }
+
 [target.'cfg(windows)'.dependencies]
 rdkafka = { version="0.39.0", features = ["cmake_build"] }
 
@@ -55,6 +58,7 @@ bench = []
 
 [dev-dependencies]
 criterion = { version = "0.8.2",  features = ["html_reports"]}
+jsonschema = { version = "0.66", default-features = false }
 rand = "0.10.3"
 rand_distr = "0.6.0"
 

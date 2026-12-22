@@ -126,7 +126,7 @@ pub trait WriterModuleSpec: WriterModule + Sized {
     /// The configuration parameters for this type.
     /// This type will be automatically deserialized from the JSON parameters
     /// specified in `nexus_structure`.
-    type Config: DeserializeOwned;
+    type Config: DeserializeOwned + schemars::JsonSchema;
 
     /// The name of this writer module, as referred to in `nexus_structure`.
     /// This must be unique among all writer modules.
@@ -141,4 +141,10 @@ pub trait WriterModuleSpec: WriterModule + Sized {
         run_start_parameters: &RunStartParameters,
         config: Self::Config,
     ) -> Result<WriterModuleCreateResult<Self>, WriterModuleCreationError>;
+}
+
+#[derive(Error, Debug, Diagnostic)]
+pub enum JsonSchemaError {
+    #[error("derived schema should contain a `module` variant")]
+    MissingModuleVariant,
 }

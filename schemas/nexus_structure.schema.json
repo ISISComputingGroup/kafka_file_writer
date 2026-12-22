@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NexusFileStructure",
+  "type": "object",
+  "properties": {
+    "attributes": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/StaticData"
+      }
+    },
+    "children": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/NexusStructureItem"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "IXseblockConfig": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "NXeventdataConfig": {
+      "type": "object",
+      "properties": {
+        "compression_level": {
+          "description": "The GZIP compression level to use for event datasets (1-9).\nIf not specified or null, defaults to no compression.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "default": null,
+          "maximum": 255,
+          "minimum": 0
+        },
+        "topic": {
+          "description": "The Kafka topic on which to listen for event data,\nfor example `inst_events`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "topic"
+      ]
+    },
+    "NexusStructureItem": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "attributes": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/StaticData"
+              }
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/NexusStructureItem"
+              }
+            },
+            "name": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "group"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "name"
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/IXseblockConfig"
+                },
+                "module": {
+                  "const": "IXseblock"
+                },
+                "type": {
+                  "const": "module"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "module"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/NXeventdataConfig"
+                },
+                "module": {
+                  "const": "NXevent_data"
+                },
+                "type": {
+                  "const": "module"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "module",
+                "config"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/ProgramNameConfig"
+                },
+                "module": {
+                  "const": "ProgramName"
+                },
+                "type": {
+                  "const": "module"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "module"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/RunTimeMetadataConfig"
+                },
+                "module": {
+                  "const": "RunTimeMetadata"
+                },
+                "type": {
+                  "const": "module"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "module"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "attributes": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/StaticData"
+              }
+            },
+            "data": true,
+            "dims": {
+              "type": "array",
+              "default": [],
+              "items": {
+                "type": "integer",
+                "format": "uint",
+                "minimum": 0
+              }
+            },
+            "dtype": {
+              "$ref": "#/$defs/StaticDataType"
+            },
+            "name": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "dataset"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "name",
+            "dtype",
+            "data"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "hard_link"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "name",
+            "target"
+          ]
+        }
+      ]
+    },
+    "ProgramNameConfig": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "RunTimeMetadataConfig": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "StaticData": {
+      "type": "object",
+      "properties": {
+        "data": true,
+        "dims": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "dtype": {
+          "$ref": "#/$defs/StaticDataType"
+        }
+      },
+      "required": [
+        "dtype",
+        "data"
+      ]
+    },
+    "StaticDataType": {
+      "type": "string",
+      "enum": [
+        "u8",
+        "u16",
+        "u32",
+        "u64",
+        "i8",
+        "i16",
+        "i32",
+        "i64",
+        "f32",
+        "f64",
+        "ascii"
+      ]
+    }
+  }
+}

@@ -1,12 +1,17 @@
 //! Registry of writer modules usable by the filewriter at runtime.
+use crate::run_writer::nexus_structure::NexusFileStructure;
 use crate::run_writer::run_start_parameters::RunStartParameters;
 use crate::writer_module::{
-    WriterModule, WriterModuleCreateResult, WriterModuleCreationError, WriterModuleSpec,
+    JsonSchemaError, WriterModule, WriterModuleCreateResult, WriterModuleCreationError,
+    WriterModuleSpec,
 };
 use ahash::{HashMap, HashMapExt};
 use log::warn;
+use miette::Result;
+use schemars::generate::SchemaSettings;
+use schemars::{Schema, SchemaGenerator};
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// The `WriterModuleRegistry` is, fundamentally, a Map of writer names to creation functions.
 /// This is the expected signature of one such creation function.
@@ -16,6 +21,8 @@ type WriterModuleCreateFn =
         &RunStartParameters,
         Value,
     ) -> Result<WriterModuleCreateResult<Box<dyn WriterModule>>, WriterModuleCreationError>;
+
+type ConfigSchemaFn = fn(&mut SchemaGenerator) -> Schema;
 
 /// Create a type-erased writer module of type `M` from a runtime configuration, `writer_config`.
 ///
@@ -39,6 +46,7 @@ where
 /// Holder struct for writer module creation functions.
 pub struct WriterModuleFactories {
     modules: HashMap<&'static str, WriterModuleCreateFn>,
+    config_schemas: HashMap<&'static str, (ConfigSchemaFn, bool)>,
     has_duplicated_module_names: bool,
 }
 
@@ -47,6 +55,7 @@ impl WriterModuleFactories {
     pub fn empty() -> WriterModuleFactories {
         WriterModuleFactories {
             modules: HashMap::new(),
+            config_schemas: HashMap::new(),
             has_duplicated_module_names: false,
         }
     }
@@ -56,6 +65,13 @@ impl WriterModuleFactories {
     where
         M: WriterModuleSpec + 'static,
     {
+        self.config_schemas.insert(
+            M::NAME,
+            (
+                |generator| generator.subschema_for::<M::Config>(),
+                serde_json::from_value::<M::Config>(json!({})).is_err(),
+            ),
+        );
         if self
             .modules
             .insert(M::NAME, create_writer_module::<M>)
@@ -71,6 +87,48 @@ impl WriterModuleFactories {
 
     pub fn get(&self, name: &str) -> Option<WriterModuleCreateFn> {
         self.modules.get(name).copied()
+    }
+
+    /// Generate a JSON schema for `nexus_structure` including the config of each
+    /// registered writer module.
+    pub fn json_schema(&self) -> Result<Schema> {
+        let mut generator = SchemaSettings::draft2020_12().into_generator();
+        let mut entries: Vec<_> = self.config_schemas.iter().collect();
+        entries.sort_by_key(|(name, _)| *name);
+        let modules: Vec<Value> = entries
+            .into_iter()
+            .map(|(name, (schema_fn, config_required))| {
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "type": { "const": "module" },
+                        "module": { "const": name },
+                        "config": schema_fn(&mut generator),
+                    },
+                    "required": if *config_required {
+                        json!(["type", "module", "config"])
+                    } else {
+                        json!(["type", "module"])
+                    },
+                    "additionalProperties": false,
+                })
+            })
+            .collect();
+
+        // The derived `module` variant accepts any `config`, because config is only
+        // parsed once the module name is known - swap it for one variant per module.
+        let mut schema = generator.into_root_schema_for::<NexusFileStructure>();
+        let module_variant = schema
+            .pointer_mut("/$defs/NexusStructureItem/oneOf")
+            .and_then(Value::as_array_mut)
+            .and_then(|variants| {
+                variants.iter_mut().find(|variant| {
+                    variant.pointer("/properties/type/const") == Some(&json!("module"))
+                })
+            })
+            .ok_or(JsonSchemaError::MissingModuleVariant)?;
+        *module_variant = json!({ "oneOf": modules });
+        Ok(schema)
     }
 
     pub fn has_duplicated_module_names(&self) -> bool {
@@ -107,7 +165,7 @@ mod tests {
     use serde::Deserialize;
     use serde_json::json;
 
-    #[derive(Deserialize, Debug)]
+    #[derive(Deserialize, schemars::JsonSchema, Debug)]
     struct TestConfig {
         foo: i32,
         bar: Vec<i32>,
@@ -199,5 +257,28 @@ mod tests {
             Ok(())
         })
         .unwrap();
+    }
+
+    #[test]
+    fn test_json_schema() {
+        let mut factories = WriterModuleFactories::empty();
+        factories.register_module::<TestModule>();
+
+        let validator =
+            jsonschema::validator_for(factories.json_schema().unwrap().as_value()).unwrap();
+
+        assert!(validator.is_valid(&json!({
+            "children": [{
+                "type": "module",
+                "module": "TEST_WRITER",
+                "config": { "foo": 1, "bar": [2, 3] }
+            }]
+        })));
+        assert!(!validator.is_valid(&json!({
+            "children": [{
+                "type": "module",
+                "module": "TEST_WRITER"
+            }]
+        })));
     }
 }
