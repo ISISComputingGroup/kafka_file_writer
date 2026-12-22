@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["add_attribute","add_root_dataset_attributes","add_simple_string_attribute"]};
