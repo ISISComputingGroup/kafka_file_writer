@@ -1,6 +1,6 @@
 /// This benchmarks writes event data to an in-memory file; it only exercises the
-/// NXevent_data writer module, and it's corresponding HDF5 write path (including chunking
-/// and compression, but not disk write speed).
+/// NXdata writer module, and it's corresponding HDF5 write path (optionally including
+/// compression, but not disk write speed).
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use isis_streaming_data_types::deserialize_message;
 use kafka_file_writer::hdf::file_creator::FileCreator;
@@ -91,7 +91,7 @@ fn benchmark_histogram_writing(c: &mut Criterion) {
                                 let deserialized = deserialize_message(&black_box(msg)).unwrap();
                                 module.on_message(&black_box(meta), &deserialized).unwrap();
                             });
-                            module.flush().unwrap();
+                            module.flush(true).unwrap();
                             module
                         },
                         BatchSize::LargeInput,

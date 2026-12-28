@@ -178,9 +178,9 @@ impl<'a> InProgressFile<'a> {
         Ok(())
     }
 
-    pub fn flush(&mut self) -> Result<(), FileWriterError> {
+    pub fn flush(&mut self, is_run_end: bool) -> Result<(), FileWriterError> {
         for writer in self.writers.iter_mut() {
-            writer.flush()?;
+            writer.flush(is_run_end)?;
         }
 
         // This needs to happen after all datasets are created; writer modules
@@ -244,7 +244,7 @@ mod tests {
             Ok(())
         }
 
-        fn flush(&mut self) -> Result<(), WriterModuleError> {
+        fn flush(&mut self, _is_run_end: bool) -> Result<(), WriterModuleError> {
             Ok(())
         }
     }

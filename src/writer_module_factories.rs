@@ -131,7 +131,7 @@ mod tests {
         ) -> Result<(), WriterModuleError> {
             Ok(())
         }
-        fn flush(&mut self) -> Result<(), WriterModuleError> {
+        fn flush(&mut self, _is_run_end: bool) -> Result<(), WriterModuleError> {
             Ok(())
         }
     }

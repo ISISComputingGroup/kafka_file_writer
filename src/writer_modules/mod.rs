@@ -10,7 +10,7 @@ pub mod nxdata;
 pub mod nxevent_data;
 pub mod run_time_metadata;
 
-mod util;
+pub mod util;
 
 /// The set of writer-modules available in this file writer.
 ///

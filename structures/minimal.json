@@ -8,7 +8,9 @@
       "type": "module",
       "module": "NXevent_data",
       "config": {
-        "topic": "events"
+        "topic": "events",
+        "veto_config_topic": "vetoConfig",
+        "initial_enabled_vetoes": 0
       }
     }
   ]

@@ -128,7 +128,11 @@ pub trait WriterModule: Debug {
     ///
     /// This may be called multiple times during a single run, for example
     /// to generate an autosave/intermediate file and then after run-end.
-    fn flush(&mut self) -> Result<(), WriterModuleError>;
+    ///
+    /// The ``run_end`` parameter will be true if this flush is terminal (that is,
+    /// no further data will be written after this flush). If false, this ``flush``
+    /// represents an intermediate save, and further data may be written.
+    fn flush(&mut self, is_run_end: bool) -> Result<(), WriterModuleError>;
 }
 
 /// Creation parameters for writer modules of this type. This trait

@@ -53,7 +53,9 @@ fn benchmark_event_writing(c: &mut Criterion) {
                                     ..Default::default()
                                 },
                                 NXeventdataConfig {
-                                    topic: "someTopic".to_string(),
+                                    topic: "someTopic".to_owned(),
+                                    veto_config_topic: "someVetoConfigTopic".to_owned(),
+                                    initial_enabled_vetoes: 0,
                                     compression_level: if event_compression {
                                         Some(1)
                                     } else {
@@ -77,7 +79,7 @@ fn benchmark_event_writing(c: &mut Criterion) {
                                 let deserialized = deserialize_message(&black_box(msg)).unwrap();
                                 module.on_message(&black_box(meta), &deserialized).unwrap();
                             });
-                            module.flush().unwrap();
+                            module.flush(true).unwrap();
                             module
                         },
                         BatchSize::LargeInput,

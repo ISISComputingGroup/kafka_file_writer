@@ -22,42 +22,12 @@ use crate::writer_module::{
     WriterModule, WriterModuleCreateResult, WriterModuleCreationError, WriterModuleError,
     WriterModuleSpec,
 };
-use crate::writer_modules::util::frames::is_within_run;
-use ahash::{HashMap, HashMapExt};
+use crate::writer_modules::util::frame_tracker::{PartialFrame, RunFrameTracker};
 use isis_streaming_data_types::DeserializedMessage;
 use isis_streaming_data_types::flatbuffers_generated::run_stop_6s4t::RunStop;
 use log::{debug, warn};
 use serde::Deserialize;
 use std::time::Duration;
-
-#[derive(Debug)]
-struct PartialFrame {
-    reference_time_s_relative_to_run_start: f64,
-    event_id: Vec<u32>,
-    event_time_offset: Vec<f32>,
-}
-
-impl PartialFrame {
-    fn new(reference_time_relative_to_run_start: f64) -> Self {
-        PartialFrame {
-            reference_time_s_relative_to_run_start: reference_time_relative_to_run_start,
-            event_id: vec![],
-            event_time_offset: vec![],
-        }
-    }
-
-    fn add_events(
-        &mut self,
-        event_id: impl IntoIterator<Item = i32>,
-        event_time_offset: impl IntoIterator<Item = i32>,
-    ) {
-        for (id, offset) in event_id.into_iter().zip(event_time_offset) {
-            // If we get a negative detector ID, map it to spectrum 0 (junk data)
-            self.event_id.push(id.try_into().unwrap_or(0));
-            self.event_time_offset.push(offset as f32 / 1000.);
-        }
-    }
-}
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -65,6 +35,14 @@ pub struct NXeventdataConfig {
     /// The Kafka topic on which to listen for event data,
     /// for example `inst_events`.
     pub topic: String,
+
+    /// The Kafka topic on which to listen for veto config messages,
+    /// for example `inst_vetoConfig`.
+    pub veto_config_topic: String,
+
+    /// Initially-enabled vetoes. These may be modified by a subsequently
+    /// received ``vc00`` message.
+    pub initial_enabled_vetoes: u32,
 
     /// The GZIP compression level to use for event datasets (1-9).
     /// If not specified or null, defaults to no compression.
@@ -81,9 +59,9 @@ type TotalCountsType = u64;
 
 #[derive(Debug)]
 pub struct NXeventdata {
-    run_start_time_since_epoch: Duration,
-    run_stop_time_since_epoch: Option<Duration>,
-    partial_frames: HashMap<(String, i32), PartialFrame>,
+    // run_start_time_since_epoch: Duration,
+    // run_stop_time_since_epoch: Option<Duration>,
+    frame_tracker: RunFrameTracker,
     current_event_index: u64,
     current_event_frame_number: i32,
     event_frame_number: AppendableDataset1D<EventFrameNumberType>,
@@ -95,12 +73,33 @@ pub struct NXeventdata {
 }
 
 impl NXeventdata {
-    fn is_within_run(&self, t: Duration) -> bool {
-        is_within_run(
-            t,
-            self.run_start_time_since_epoch,
-            self.run_stop_time_since_epoch,
-        )
+    fn write_frame(&mut self, frame: PartialFrame) -> Result<(), WriterModuleError> {
+        self.event_index.append_value(self.current_event_index)?;
+        self.current_event_index += frame.events_len() as u64;
+
+        self.event_frame_number
+            .append_value(self.current_event_frame_number)?;
+        self.current_event_frame_number += 1;
+
+        self.event_time_zero.append_value(
+            (frame.reference_time() - self.frame_tracker.run_start_time()).as_secs_f64(),
+        )?;
+
+        let new_event_ids = frame
+            .event_ids()
+            .iter()
+            .map(|&id| id.try_into().unwrap_or(0))
+            .collect::<Vec<_>>();
+        self.event_id.append_slice(&new_event_ids)?;
+
+        let new_event_time_offsets = frame
+            .event_time_offsets()
+            .iter()
+            .map(|&offset| offset as f32 / 1000.0)
+            .collect::<Vec<_>>();
+        self.event_time_offset
+            .append_slice(&new_event_time_offsets)?;
+        Ok(())
     }
 }
 
@@ -112,79 +111,15 @@ impl WriterModule for NXeventdata {
     ) -> Result<(), WriterModuleError> {
         match message {
             DeserializedMessage::PulseMetadataPu00(msg) => {
-                let reference_time_since_epoch =
-                    Duration::from_nanos(msg.reference_time().try_into().map_err(|_| {
-                        WriterModuleError::InvalidData("negative reference time".to_owned())
-                    })?);
-                if !self.is_within_run(reference_time_since_epoch) {
-                    // Don't write frames from before run start time.
-                    return Ok(());
-                }
-                let time_s_relative_to_run_start =
-                    (reference_time_since_epoch - self.run_start_time_since_epoch).as_secs_f64();
-                let new_frame = PartialFrame::new(time_s_relative_to_run_start);
-
-                if let Some(old_frame) = self
-                    .partial_frames
-                    .insert((meta.topic.to_owned(), meta.partition), new_frame)
-                {
-                    self.event_index.append_value(self.current_event_index)?;
-                    self.current_event_index += old_frame.event_id.len() as u64;
-
-                    self.event_frame_number
-                        .append_value(self.current_event_frame_number)?;
-                    self.current_event_frame_number += 1;
-
-                    self.event_time_zero
-                        .append_value(old_frame.reference_time_s_relative_to_run_start)?;
-                    self.event_id.append_slice(&old_frame.event_id)?;
-                    self.event_time_offset
-                        .append_slice(&old_frame.event_time_offset)?;
+                if let Some(complete_frame) = self.frame_tracker.on_pu00(meta, msg)? {
+                    self.write_frame(complete_frame)?;
                 }
             }
             DeserializedMessage::EventDataEv44(msg) => {
-                if msg.reference_time().len() != 1 {
-                    return Err(WriterModuleError::InvalidData(
-                        "multiple reference times per message not supported".to_owned(),
-                    ));
-                }
-                let reference_time =
-                    Duration::from_nanos(msg.reference_time().get(0).try_into().map_err(|_| {
-                        WriterModuleError::InvalidData("negative reference time".to_owned())
-                    })?);
-                if !self.is_within_run(reference_time) {
-                    // Don't write frames from outside run start/stop times.
-                    return Ok(());
-                }
-
-                let pixel_ids = msg
-                    .pixel_id()
-                    .ok_or_else(|| WriterModuleError::InvalidData("Missing pixel_id".to_owned()))?;
-
-                let time_of_flight = msg.time_of_flight().ok_or_else(|| {
-                    WriterModuleError::InvalidData("Missing time_of_flight".to_owned())
-                })?;
-
-                let pixel_ids_len = pixel_ids.len();
-                let time_of_flight_len = time_of_flight.len();
-
-                if pixel_ids_len != time_of_flight_len {
-                    return Err(WriterModuleError::InvalidData(format!(
-                        "pixel_id length {} does not match time_of_flight length {}",
-                        pixel_ids_len, time_of_flight_len
-                    )));
-                }
-
-                if let Some(partial_frame) = self
-                    .partial_frames
-                    .get_mut(&(meta.topic.to_owned(), meta.partition))
-                {
-                    partial_frame.add_events(pixel_ids, time_of_flight);
-                } else {
-                    return Err(WriterModuleError::InvalidData(
-                        "Missing partial frame for event data".to_owned(),
-                    ));
-                }
+                self.frame_tracker.on_ev44(meta, msg)?;
+            }
+            DeserializedMessage::VetoesVc00(msg) => {
+                self.frame_tracker.on_vc00(meta, msg)?;
             }
             _ => {
                 debug!(
@@ -201,34 +136,19 @@ impl WriterModule for NXeventdata {
         _meta: &KafkaMessageMeta,
         message: &RunStop,
     ) -> Result<(), WriterModuleError> {
-        self.run_stop_time_since_epoch = Some(Duration::from_millis(message.stop_time()));
+        self.frame_tracker
+            .set_stop_time(Duration::from_millis(message.stop_time()));
         Ok(())
     }
 
-    fn flush(&mut self) -> Result<(), WriterModuleError> {
-        // TODO: this isn't quite right; if we flush mid-run (e.g. autosave)
-        //       we shouldn't be writing/clearing partial frames, but if we
-        //       flush at the end of a run we do. Might need to add a flag
-        //       to the trait.
-        for frame in self.partial_frames.values_mut() {
-            self.event_frame_number
-                .append_value(self.current_event_frame_number)?;
-            self.current_event_frame_number += 1;
-
-            self.event_index.append_value(self.current_event_index)?;
-            self.current_event_index += frame.event_id.len() as u64;
-
-            self.event_time_zero
-                .append_value(frame.reference_time_s_relative_to_run_start)?;
-            self.event_id.append_slice(&frame.event_id)?;
-            self.event_time_offset
-                .append_slice(&frame.event_time_offset)?;
+    fn flush(&mut self, is_run_end: bool) -> Result<(), WriterModuleError> {
+        if is_run_end {
+            for frame in self.frame_tracker.clear() {
+                self.write_frame(frame)?;
+            }
         }
-
         self.total_counts
             .overwrite_with_slice(&[self.current_event_index])?;
-
-        self.partial_frames.clear();
         Ok(())
     }
 }
@@ -243,10 +163,10 @@ impl WriterModuleSpec for NXeventdata {
         run_start_parameters: &RunStartParameters,
         config: Self::Config,
     ) -> Result<WriterModuleCreateResult<Self>, WriterModuleCreationError> {
-        let subscriptions = vec![Subscription::new(
-            config.topic.to_owned(),
-            SubscriptionKey::All,
-        )];
+        let subscriptions = vec![
+            Subscription::new(config.topic.to_owned(), SubscriptionKey::All),
+            Subscription::new(config.veto_config_topic.to_owned(), SubscriptionKey::All),
+        ];
 
         let event_frame_number = AppendableDataset1D::create_dataset(
             &group,
@@ -292,9 +212,11 @@ impl WriterModuleSpec for NXeventdata {
         }
 
         let module = NXeventdata {
-            run_start_time_since_epoch: Duration::from_millis(run_start_parameters.start_time_ms),
-            run_stop_time_since_epoch: run_start_parameters.stop_time_ms.map(Duration::from_millis),
-            partial_frames: HashMap::new(),
+            frame_tracker: RunFrameTracker::new(
+                Duration::from_millis(run_start_parameters.start_time_ms),
+                run_start_parameters.stop_time_ms.map(Duration::from_millis),
+                config.initial_enabled_vetoes,
+            ),
             current_event_index: 0,
             current_event_frame_number: 0,
             event_frame_number,
@@ -324,6 +246,7 @@ mod tests {
 
     const GROUP: &str = "test_group";
     const TOPIC: &str = "test_topic";
+    const VETO_CONFIG_TOPIC: &str = "test_vetoConfig";
 
     const RUN_DURATION_MS: u64 = 1_000_000;
     const RUN_START_MS: u64 = 1793876411456;
@@ -341,13 +264,15 @@ mod tests {
         let create_result = NXeventdata::create(
             group,
             &RunStartParameters {
-                instrument_name: "GREATINSTRUMENT".to_string(),
+                instrument_name: "GREATINSTRUMENT".to_owned(),
                 start_time_ms,
                 stop_time_ms: Some(stop_time_ms),
                 ..Default::default()
             },
             NXeventdataConfig {
-                topic: TOPIC.to_string(),
+                topic: TOPIC.to_owned(),
+                veto_config_topic: VETO_CONFIG_TOPIC.to_owned(),
+                initial_enabled_vetoes: 0,
                 compression_level: None,
             },
         )
@@ -401,13 +326,13 @@ mod tests {
                 )
                 .unwrap();
         }
-        module.flush().unwrap();
+        module.flush(true).unwrap();
     }
 
     #[test]
     fn test_no_events_written() {
         let (file, mut create_result) = make_basic_module(RUN_START_MS, RUN_STOP_MS);
-        create_result.module.flush().unwrap();
+        create_result.module.flush(true).unwrap();
 
         assert_eq!(
             read_array::<EventFrameNumberType>(&file, "event_frame_number").len(),

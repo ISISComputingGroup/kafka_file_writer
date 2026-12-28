@@ -208,7 +208,9 @@
                   "type": "module",
                   "module": "NXevent_data",
                   "config": {
-                    "topic": "ALF_events"
+                    "topic": "ALF_events",
+                    "veto_config_topic": "ALF_vetoConfig",
+                    "initial_enabled_vetoes": 0
                   }
                 },
                 {

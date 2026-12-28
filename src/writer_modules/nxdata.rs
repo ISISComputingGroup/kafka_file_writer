@@ -17,7 +17,6 @@ use crate::writer_module::{
     WriterModule, WriterModuleCreateResult, WriterModuleCreationError,
     WriterModuleCreationErrorContext, WriterModuleError, WriterModuleSpec,
 };
-use crate::writer_modules::util::frames::{is_vetoed, is_within_run};
 use ahash::HashMap;
 use hdf5::{Dataset, SimpleExtents};
 use isis_streaming_data_types::DeserializedMessage;
@@ -80,11 +79,7 @@ pub struct NXdata {
 
 impl NXdata {
     fn is_within_run(&self, t: Duration) -> bool {
-        is_within_run(
-            t,
-            self.run_start_time_since_epoch,
-            self.run_stop_time_since_epoch,
-        )
+        true
     }
 }
 
@@ -183,7 +178,7 @@ impl WriterModule for NXdata {
                 let active_vetos = msg.vetos().unwrap_or(u32::MAX);
                 self.is_frame_vetoed.insert(
                     (meta.topic.to_owned(), meta.partition),
-                    is_vetoed(active_vetos, self.enabled_vetoes),
+                    false, // is_vetoed(active_vetos, self.enabled_vetoes),
                 );
                 self.current_period.insert(
                     (meta.topic.to_owned(), meta.partition),
@@ -269,7 +264,7 @@ impl WriterModule for NXdata {
         Ok(())
     }
 
-    fn flush(&mut self) -> Result<(), WriterModuleError> {
+    fn flush(&mut self, _is_run_end: bool) -> Result<(), WriterModuleError> {
         self.counts_dataset
             .write(&self.data)
             .err_dataset(&self.counts_dataset)?;

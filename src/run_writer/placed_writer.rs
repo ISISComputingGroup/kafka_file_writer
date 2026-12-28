@@ -104,8 +104,8 @@ impl PlacedWriter {
         }
     }
 
-    pub fn flush(&mut self) -> Result<(), FileWriterError> {
-        match self.writer.flush() {
+    pub fn flush(&mut self, is_run_end: bool) -> Result<(), FileWriterError> {
+        match self.writer.flush(is_run_end) {
             Ok(()) => Ok(()),
             Err(e) => Err(FileWriterError::WriterModuleError {
                 cause: e,

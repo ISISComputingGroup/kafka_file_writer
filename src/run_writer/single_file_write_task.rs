@@ -177,7 +177,7 @@ impl<'a> SingleFileWriteTask<'a> {
             }
         }
 
-        in_progress_file.flush()?;
+        in_progress_file.flush(true)?;
 
         Ok(())
     }

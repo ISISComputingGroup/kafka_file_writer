@@ -62,7 +62,7 @@ impl WriterModule for RunTimeMetadata {
         Ok(())
     }
 
-    fn flush(&mut self) -> Result<(), WriterModuleError> {
+    fn flush(&mut self, _is_run_end: bool) -> Result<(), WriterModuleError> {
         write_timestamp_to_dataset(&self.start_time_dataset, self.start_time_ms)?;
         let mut stop_time_ms = match self.stop_time_ms {
             Some(t) => t,
@@ -290,7 +290,7 @@ mod tests {
         let duration_s = (end_time_ms - start_time_ms) as f32 / 1000.0;
 
         let (file, mut create_result) = make_module(start_time_ms, Some(end_time_ms));
-        create_result.module.flush().unwrap();
+        create_result.module.flush(true).unwrap();
 
         assert_start_time(&file, "2026-11-17T11:07:15.123Z");
         assert_end_time(&file, "2026-11-17T11:07:20.456Z");
@@ -326,7 +326,7 @@ mod tests {
                 &run_stop,
             )
             .unwrap();
-        create_result.module.flush().unwrap();
+        create_result.module.flush(true).unwrap();
 
         assert_start_time(&file, "2026-11-17T11:07:15.123Z");
         assert_end_time(&file, "2026-11-17T11:07:20.456Z");
@@ -340,7 +340,7 @@ mod tests {
         let start_time_ms = 1794913635123;
 
         let (file, mut create_result) = make_module(start_time_ms, None);
-        create_result.module.flush().unwrap();
+        create_result.module.flush(true).unwrap();
 
         assert_start_time(&file, "2026-11-17T11:07:15.123Z");
     }
