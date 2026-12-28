@@ -109,6 +109,20 @@ fn add_typed_attribute<T: H5Type + DeserializeOwned>(
     Ok(())
 }
 
+pub fn add_typed_scalar_attribute<T: H5Type>(
+    location: &Location,
+    name: &str,
+    value: T,
+) -> Result<(), Hdf5Error> {
+    let attr = location
+        .new_attr::<T>()
+        .create(name)
+        .err_attribute(location, name)?;
+
+    attr.write_scalar(&value).err_attribute(location, name)?;
+    Ok(())
+}
+
 pub fn add_attribute(
     location: &Location,
     name: &str,

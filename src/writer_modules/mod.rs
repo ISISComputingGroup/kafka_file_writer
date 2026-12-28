@@ -1,12 +1,16 @@
 //! Contains the definitions of all writer modules implemented by this file-writer.
 use crate::writer_module_factories::WriterModuleFactories;
+use crate::writer_modules::nxdata::NXdata;
 use crate::writer_modules::run_time_metadata::RunTimeMetadata;
 use ixseblock::IXseblock;
 use nxevent_data::NXeventdata;
 
 pub mod ixseblock;
+pub mod nxdata;
 pub mod nxevent_data;
 pub mod run_time_metadata;
+
+mod util;
 
 /// The set of writer-modules available in this file writer.
 ///
@@ -14,6 +18,7 @@ pub mod run_time_metadata;
 pub fn default_registry() -> WriterModuleFactories {
     let mut registry = WriterModuleFactories::empty();
     registry.register_module::<IXseblock>();
+    registry.register_module::<NXdata>();
     registry.register_module::<NXeventdata>();
     registry.register_module::<RunTimeMetadata>();
     registry

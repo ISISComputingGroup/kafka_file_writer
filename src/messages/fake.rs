@@ -11,6 +11,12 @@ use isis_streaming_data_types::flatbuffers_generated::pulse_metadata_pu00::{
 use isis_streaming_data_types::flatbuffers_generated::run_stop_6s4t::{
     RunStop, RunStopArgs, finish_run_stop_buffer,
 };
+use itertools::Itertools;
+use miette::IntoDiagnostic;
+use rand::distr::{Distribution, Uniform};
+use rand::prelude::ThreadRng;
+use rand::rng;
+use rand_distr::Normal;
 
 pub fn make_pu00(
     reference_time: i64,
@@ -47,6 +53,44 @@ pub fn make_ev44(reference_time: i64, time_of_flight: &[i32], pixel_id: &[i32]) 
     let buf = Event44Message::create(&mut fbb, &args);
     finish_event_44_message_buffer(&mut fbb, buf);
     fbb.finished_data().to_vec()
+}
+
+pub const FAKE_DATA_MAX_DET_ID: i32 = 30000;
+
+pub fn make_event_stream_messages(
+    num_frames: i64,
+    num_events_per_frame: usize,
+) -> Result<Vec<Vec<u8>>, miette::Error> {
+    let mut rng: ThreadRng = rng();
+    let tof_dist = Normal::new(10_000_000., 1_000_000.).into_diagnostic()?;
+    let detector_dist = Uniform::new(0, FAKE_DATA_MAX_DET_ID).into_diagnostic()?;
+
+    let mut messages = vec![];
+    for frame_num in 0..num_frames {
+        messages.push(make_pu00(
+            frame_num * 20_000_000,
+            Some(0),
+            Some(0xFFFF),
+            Some(1.2345),
+        ));
+        if num_events_per_frame > 0 {
+            // Make a realistic distribution of det_ids and TOFs, otherwise the data
+            // 'compresses' extremely well and is no longer representative of the write
+            // speed of real data.
+            let det_ids: Vec<i32> = (0..num_events_per_frame)
+                .map(|_| detector_dist.sample(&mut rng))
+                .collect();
+
+            #[allow(clippy::cast_possible_truncation)]
+            let tofs: Vec<i32> = (0..num_events_per_frame)
+                .map(|_| (tof_dist.sample(&mut rng) as i32).max(0))
+                .sorted() // real events are sorted in TOF
+                .collect();
+
+            messages.push(make_ev44(frame_num * 20_000_000, &tofs, &det_ids));
+        }
+    }
+    Ok(messages)
 }
 
 pub fn make_6s4t(stop_time: u64, job_id: &str) -> Vec<u8> {

@@ -70,6 +70,18 @@ pub enum WriterModuleCreationError {
     WriterModuleError(#[from] WriterModuleError),
 }
 
+pub trait WriterModuleCreationErrorContext<T> {
+    fn invalid_config_context(self, context: &str) -> Result<T, WriterModuleCreationError>;
+}
+
+impl<T, E> WriterModuleCreationErrorContext<T> for Result<T, E> {
+    fn invalid_config_context(self, context: &str) -> Result<T, WriterModuleCreationError> {
+        self.map_err(|_| WriterModuleCreationError::ConfigInvalid {
+            description: context.to_string(),
+        })
+    }
+}
+
 /// Result of calling `create` on a writer module spec.
 pub struct WriterModuleCreateResult<T> {
     /// The `Writer` implementation

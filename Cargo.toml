@@ -42,6 +42,9 @@ flatbuffers = "25.12.19"
 clap = "4.6.7"
 clap-verbosity-flag = "3.0.4"
 
+rand = { version = "0.10.3" }
+rand_distr = { version = "0.6.0" }
+
 [target.'cfg(windows)'.dependencies]
 rdkafka = { version="0.39.0", features = ["cmake_build"] }
 
@@ -53,8 +56,6 @@ bench = []
 
 [dev-dependencies]
 criterion = { version = "0.8.2",  features = ["html_reports"]}
-rand = "0.10.3"
-rand_distr = "0.6.0"
 
 [lints.clippy]
 indexing_slicing = "deny"
@@ -77,5 +78,10 @@ codegen-units = 1
 
 [[bench]]
 name = "nxevent_data"
+harness = false
+required-features = ["bench"]
+
+[[bench]]
+name = "nxdata"
 harness = false
 required-features = ["bench"]

@@ -3,56 +3,20 @@
 /// and compression, but not disk write speed).
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use isis_streaming_data_types::deserialize_message;
-use itertools::Itertools;
 use kafka_file_writer::hdf::file_creator::FileCreator;
-use kafka_file_writer::messages::fake::{make_ev44, make_pu00};
+use kafka_file_writer::messages::fake::make_event_stream_messages;
 use kafka_file_writer::run_writer::run_start_parameters::RunStartParameters;
 use kafka_file_writer::stream::traits::KafkaMessageMeta;
 use kafka_file_writer::writer_module::{WriterModule, WriterModuleSpec};
 use kafka_file_writer::writer_modules::nxevent_data::{NXeventdata, NXeventdataConfig};
-use rand::distr::Uniform;
-use rand::rng;
-use rand::rngs::ThreadRng;
-use rand_distr::{Distribution, Normal};
 use std::hint::black_box;
 
-fn make_event_stream_messages(num_frames: usize, num_events_per_frame: usize) -> Vec<Vec<u8>> {
-    let mut rng: ThreadRng = rng();
-    let tof_dist = Normal::new(10_000_000., 1_000_000.).unwrap();
-    let detector_dist = Uniform::new(0, 30_000).unwrap();
-
-    let mut messages = vec![];
-    for frame_num in 0..num_frames {
-        messages.push(make_pu00(
-            frame_num as i64 * 20_000_000,
-            Some(0),
-            Some(0xFFFF),
-            Some(1.2345),
-        ));
-        if num_events_per_frame > 0 {
-            // Make a realistic distribution of det_ids and TOFs, otherwise the data
-            // 'compresses' extremely well and is no longer representative of the write
-            // speed of real data.
-            let det_ids: Vec<i32> = (0..num_events_per_frame)
-                .map(|_| detector_dist.sample(&mut rng))
-                .collect();
-            let tofs: Vec<i32> = (0..num_events_per_frame)
-                .map(|_| (tof_dist.sample(&mut rng) as i32).max(0))
-                .sorted() // real events are sorted in TOF
-                .collect();
-
-            messages.push(make_ev44(frame_num as i64 * 20_000_000, &tofs, &det_ids));
-        }
-    }
-    messages
-}
-
 fn benchmark_event_writing(c: &mut Criterion) {
-    const NUM_FRAMES: usize = 50;
+    const NUM_FRAMES: i64 = 50;
 
     for num_events_per_frame in [0, 10, 1000, 100_000] {
         for event_compression in [false, true] {
-            let messages = make_event_stream_messages(NUM_FRAMES, num_events_per_frame);
+            let messages = make_event_stream_messages(NUM_FRAMES, num_events_per_frame).unwrap();
             let n_bytes = messages.iter().map(|m| m.len()).sum::<usize>();
 
             let mut group = c.benchmark_group("event_writing");

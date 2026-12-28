@@ -22,6 +22,7 @@ use crate::writer_module::{
     WriterModule, WriterModuleCreateResult, WriterModuleCreationError, WriterModuleError,
     WriterModuleSpec,
 };
+use crate::writer_modules::util::frames::is_within_run;
 use ahash::{HashMap, HashMapExt};
 use isis_streaming_data_types::DeserializedMessage;
 use isis_streaming_data_types::flatbuffers_generated::run_stop_6s4t::RunStop;
@@ -95,8 +96,11 @@ pub struct NXeventdata {
 
 impl NXeventdata {
     fn is_within_run(&self, t: Duration) -> bool {
-        (t >= self.run_start_time_since_epoch)
-            && (t <= self.run_stop_time_since_epoch.unwrap_or(Duration::MAX))
+        is_within_run(
+            t,
+            self.run_start_time_since_epoch,
+            self.run_stop_time_since_epoch,
+        )
     }
 }
 
