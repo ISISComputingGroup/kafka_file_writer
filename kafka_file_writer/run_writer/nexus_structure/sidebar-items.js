@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["NexusStructureError","NexusStructureItem","StaticDataType"],"struct":["HardLink","NexusFileStructure","NexusGroup","NexusWriterModule","StaticData","StaticDataset"]};
